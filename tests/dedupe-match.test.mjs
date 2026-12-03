@@ -4,7 +4,12 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { findExactUrlMatch } from '../shared/dedupe-match.js';
+import {
+  DEDUPE_ACCIDENTAL_MS,
+  DEDUPE_HUMAN_SHORT_MS,
+  decideExactDedupe,
+  findExactUrlMatch,
+} from '../shared/dedupe-match.js';
 
 describe('findExactUrlMatch', () => {
   it('finds the older tab in another window', () => {
@@ -169,3 +174,221 @@ describe('findExactUrlMatch', () => {
     );
   });
 });
+
+const SAME = 'https://example.com/doc?tab=plan#s1';
+const T0 = 1_000_000;
+
+/**
+ * @param {Partial<{ id: number, windowId: number, url: string, createdAt: number, discarded: boolean, active: boolean, openerTabId: number | null, birthUrl: string, openerFromNavigation: boolean }>} partial
+ */
+function tab(partial) {
+  return {
+    url: SAME,
+    discarded: false,
+    active: false,
+    ...partial,
+  };
+}
+
+/**
+ * @param {ReturnType<typeof tab>[]} tabs
+ * @param {number} tabId
+ * @param {string} url
+ * @param {Parameters<typeof decideExactDedupe>[3]} [opts]
+ */
+function decide(tabs, tabId, url, opts = {}) {
+  return decideExactDedupe(tabs, tabId, url, { windowState: 'normal', ...opts });
+}
+
+describe('exact-dedupe keep-both exception', () => {
+  it('uses named accidental and human-short thresholds in the agreed range', () => {
+    assert.equal(DEDUPE_ACCIDENTAL_MS, 300);
+    assert.equal(DEDUPE_HUMAN_SHORT_MS, 2500);
+    assert.ok(DEDUPE_ACCIDENTAL_MS <= 300);
+    assert.ok(DEDUPE_HUMAN_SHORT_MS >= 500);
+    assert.ok(DEDUPE_HUMAN_SHORT_MS <= 3000);
+  });
+
+  it('still closes when the existing tab is in another window (even human-short)', () => {
+    const tabs = [
+      tab({ id: 11, windowId: 1, createdAt: T0 }),
+      tab({ id: 22, windowId: 2, createdAt: T0 + 1200 }),
+    ];
+    const decision = decide(tabs, 22, SAME);
+    assert.equal(decision.action, 'close');
+    assert.equal(decision.match?.id, 11);
+    assert.equal(decision.match?.windowId, 1);
+  });
+
+  it('still closes when the interval is longer than the human-short window', () => {
+    const tabs = [
+      tab({ id: 11, windowId: 1, createdAt: T0, active: true }),
+      tab({ id: 22, windowId: 1, createdAt: T0 + DEDUPE_HUMAN_SHORT_MS + 1 }),
+    ];
+    const decision = decide(tabs, 22, SAME);
+    assert.equal(decision.action, 'close');
+    assert.equal(decision.match?.id, 11);
+  });
+
+  it('still closes an accidental double-click-short interval in the same visible window', () => {
+    for (const delta of [0, 120, DEDUPE_ACCIDENTAL_MS]) {
+      const tabs = [
+        tab({ id: 11, windowId: 1, createdAt: T0, active: true }),
+        tab({ id: 22, windowId: 1, createdAt: T0 + delta }),
+      ];
+      const decision = decide(tabs, 22, SAME);
+      assert.equal(decision.action, 'close', `interval ${delta}ms should still dedupe`);
+      assert.equal(decision.match?.id, 11);
+    }
+  });
+
+  it('keeps both when the existing tab is visible in the same window and the interval is human-short', () => {
+    for (const delta of [DEDUPE_ACCIDENTAL_MS + 1, 500, 1200, DEDUPE_HUMAN_SHORT_MS]) {
+      const tabs = [
+        tab({ id: 11, windowId: 1, createdAt: T0, active: false }),
+        tab({ id: 22, windowId: 1, createdAt: T0 + delta }),
+      ];
+      const decision = decide(tabs, 22, SAME);
+      assert.equal(decision.action, 'keep', `interval ${delta}ms should keep both`);
+      assert.equal(decision.match?.id, 11);
+    }
+  });
+
+  it('still closes when the existing same-window tab is discarded or the window is minimized', () => {
+    const humanShort = [
+      tab({ id: 11, windowId: 1, createdAt: T0, discarded: true }),
+      tab({ id: 22, windowId: 1, createdAt: T0 + 1200 }),
+    ];
+    assert.equal(decide(humanShort, 22, SAME).action, 'close');
+
+    const minimized = [
+      tab({ id: 11, windowId: 1, createdAt: T0 }),
+      tab({ id: 22, windowId: 1, createdAt: T0 + 1200 }),
+    ];
+    assert.equal(decide(minimized, 22, SAME, { windowState: 'minimized' }).action, 'close');
+  });
+
+  it('skips all dedupe when exactDedupeEnabled is false', () => {
+    const otherWindowLong = [
+      tab({ id: 11, windowId: 1, createdAt: T0 }),
+      tab({ id: 22, windowId: 2, createdAt: T0 + 60_000 }),
+    ];
+    const accidental = [
+      tab({ id: 11, windowId: 1, createdAt: T0 }),
+      tab({ id: 22, windowId: 1, createdAt: T0 + 50 }),
+    ];
+    assert.equal(
+      decide(otherWindowLong, 22, SAME, { exactDedupeEnabled: false }).action,
+      'skip',
+    );
+    assert.equal(decide(accidental, 22, SAME, { exactDedupeEnabled: false }).action, 'skip');
+    assert.equal(decide(otherWindowLong, 22, SAME, { exactDedupeEnabled: false }).match, null);
+  });
+
+  it('keeps both for Duplicate tab / same-exact-URL opener even if the original is old', () => {
+    const tabs = [
+      tab({ id: 11, windowId: 1, createdAt: T0, active: true }),
+      tab({
+        id: 22,
+        windowId: 1,
+        createdAt: T0 + 60_000,
+        openerTabId: 11,
+        birthUrl: SAME,
+        openerFromNavigation: true,
+      }),
+    ];
+    const decision = decide(tabs, 22, SAME);
+    assert.equal(decision.action, 'keep');
+    assert.equal(decision.match?.id, 11);
+  });
+
+  it('keeps both for Duplicate tab even at an accidental-short interval', () => {
+    const tabs = [
+      tab({ id: 11, windowId: 1, createdAt: T0 }),
+      tab({
+        id: 22,
+        windowId: 1,
+        createdAt: T0 + 50,
+        openerTabId: 11,
+        birthUrl: SAME,
+        openerFromNavigation: true,
+      }),
+    ];
+    assert.equal(decide(tabs, 22, SAME).action, 'keep');
+  });
+
+  it('does not treat Ctrl+T (NTP birth) as Duplicate-tab intent', () => {
+    const tabs = [
+      tab({ id: 11, windowId: 1, createdAt: T0 }),
+      tab({
+        id: 22,
+        windowId: 1,
+        createdAt: T0 + 60_000,
+        openerTabId: 11,
+        birthUrl: 'chrome://newtab/',
+        openerFromNavigation: false,
+      }),
+    ];
+    const decision = decide(tabs, 22, SAME);
+    assert.equal(decision.action, 'close');
+    assert.equal(decision.match?.id, 11);
+  });
+
+  it('keeps exact identity: query and hash still distinguish pages', () => {
+    const existing = tab({
+      id: 11,
+      windowId: 1,
+      url: 'https://example.com/doc?tab=plan#s1',
+      createdAt: T0,
+    });
+    assert.equal(
+      decide(
+        [
+          existing,
+          tab({
+            id: 22,
+            windowId: 1,
+            url: 'https://example.com/doc?tab=plan#s2',
+            createdAt: T0 + 1200,
+          }),
+        ],
+        22,
+        'https://example.com/doc?tab=plan#s2',
+      ).action,
+      'skip',
+    );
+    assert.equal(
+      decide(
+        [
+          existing,
+          tab({
+            id: 22,
+            windowId: 1,
+            url: 'https://example.com/doc?tab=other#s1',
+            createdAt: T0 + 1200,
+          }),
+        ],
+        22,
+        'https://example.com/doc?tab=other#s1',
+      ).action,
+      'skip',
+    );
+    assert.equal(
+      decide(
+        [
+          existing,
+          tab({
+            id: 22,
+            windowId: 1,
+            url: SAME,
+            createdAt: T0 + 60_000,
+          }),
+        ],
+        22,
+        SAME,
+      ).action,
+      'close',
+    );
+  });
+});
+

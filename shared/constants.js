@@ -32,6 +32,15 @@ export const DEFAULT_SETTINGS = {
 };
 
 /**
+ * Exact-URL dedupe keep-both exception (same visible window only).
+ * Accidental double-click/open: still jump + close. Human-short reopen of a
+ * tab the user can see in this window: keep both. Longer than this, or the
+ * existing tab is in another window / discarded / minimized: current jump.
+ */
+export const DEDUPE_ACCIDENTAL_MS = 300;
+export const DEDUPE_HUMAN_SHORT_MS = 2500;
+
+/**
  * 任务导航图（navigation graph learning）constants.
  * Priority (high → low): user session > model (merge and split) > obvious
  * same-product fallback > opener/referrer hints > learned priors > window/time.
