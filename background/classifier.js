@@ -133,6 +133,7 @@ async function tryCustomClassify(snippet) {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${key}`,
+        'X-Client-Name': 'smarttabpilot',
       },
       body: JSON.stringify({
         model,
@@ -211,6 +212,7 @@ async function tryCustomJudge(user) {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${key}`,
+        'X-Client-Name': 'smarttabpilot',
       },
       body: JSON.stringify({
         model,

@@ -87,6 +87,7 @@
       <ul>
         <li>You may enter an OpenAI-compatible Base URL, API key, and model name.</li>
         <li>The extension then POSTs short classify / same-group prompts to <strong>that URL</strong> (typically <code>{base}/chat/completions</code>) with your key.</li>
+        <li>Both custom-model requests include the fixed application identifier <code>X-Client-Name: smarttabpilot</code>, so the configured endpoint can attribute usage to the extension. It is not a user or installation identifier, and does not create a separate network request.</li>
         <li>The destination is entirely <strong>user-provided</strong>. The authors do not receive a copy.</li>
         <li>Do not point this at an untrusted host; treat the key as a secret.</li>
       </ul>

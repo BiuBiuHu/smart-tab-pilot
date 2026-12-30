@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-14b8a6.svg)](./LICENSE)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-0f766e.svg)](./manifest.json)
 [![Chrome](https://img.shields.io/badge/Chrome-Extension-4285F4?logo=googlechrome&logoColor=white)](#install)
-[![Version 1.5.0](https://img.shields.io/badge/version-1.5.0-2dd4bf.svg)](./manifest.json)
+[![Version 1.5.1](https://img.shields.io/badge/version-1.5.1-2dd4bf.svg)](./manifest.json)
 
 **Exact URL dedupe with cross-window jump**, plus a **task navigation graph** that groups tabs by how you actually navigated — not by hostname. The UI lives in Chrome’s **side panel**. Naming and mixed-cluster refinement prefer on-device Gemini Nano, then a custom OpenAI-compatible endpoint, then local heuristics.
 
@@ -79,7 +79,7 @@ Settings is a **separate panel view** (gear in the header → back to the task l
 - **Auto-group by task** after a page reaches `complete`.
 - **Quick search** — optional, off by default.
 - **Gemini Nano (Prompt API)** — status `available` / `downloadable` / `downloading` / `unavailable` / API missing. When downloadable, use **Download / enable Nano** (must be a user gesture; `LanguageModel.create()`).
-- **Custom OpenAI-compatible model** — Base URL, API key, and model name in `chrome.storage.sync`. Used for naming and same-project judgment, not for “same domain ⇒ same group”. The endpoint is **yours**; the extension does not ship a vendor backend.
+- **Custom OpenAI-compatible model** — Base URL, API key, and model name in `chrome.storage.sync`. Used for naming and same-project judgment, not for “same domain ⇒ same group”. The endpoint is **yours**; the extension does not ship a vendor backend. Both custom-model request paths send the fixed `X-Client-Name: smarttabpilot` header for server-side usage attribution (no user identifier or additional requests). The on-device Nano path is unchanged.
 
 ### Gemini Nano / Prompt API notes
 
@@ -98,7 +98,7 @@ npm run pack
 ```
 
 - **Tests** — `node --test tests/*.test.mjs`
-- **Pack** — writes `artifacts/smart-tab-pilot-<manifest.version>.zip` (currently `artifacts/smart-tab-pilot-1.5.0.zip`). The zip is MV3 runtime only: `manifest.json`, `background/`, `sidepanel/`, `shared/`, `content/`, `icons/`, `_locales/`, `LICENSE`. It excludes `tests/`, `docs/`, `.git/`, `node_modules/`, `popup/`. If system `zip` is missing, the script falls back to Python or pure Node.
+- **Pack** — writes `artifacts/smart-tab-pilot-<manifest.version>.zip` (currently `artifacts/smart-tab-pilot-1.5.1.zip`). The zip is MV3 runtime only: `manifest.json`, `background/`, `sidepanel/`, `shared/`, `content/`, `icons/`, `_locales/`, `LICENSE`. It excludes `tests/`, `docs/`, `.git/`, `node_modules/`, `popup/`. If system `zip` is missing, the script falls back to Python or pure Node.
 
 Do not commit zip artifacts. Store listing drafts, permission justifications, and the privacy policy live under `docs/chrome-web-store/`.
 

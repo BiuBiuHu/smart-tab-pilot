@@ -2,7 +2,7 @@
 
 本目录是**文案与清单**，不是自动登录商店。不要在开发机里打开 Chrome Web Store 开发者后台代为提交。
 
-商店包版本以 `manifest.json` 的 `version` 为准（当前仓库为 **1.5.0**）。
+商店包版本以 `manifest.json` 的 `version` 为准（当前仓库为 **1.5.1**）。
 
 ## 打包（可复现）
 
@@ -23,7 +23,7 @@ node scripts/pack-extension.mjs
 产物（**不要提交 zip**，本地/CI 生成即可）：
 
 ```text
-artifacts/smart-tab-pilot-1.5.0.zip
+artifacts/smart-tab-pilot-1.5.1.zip
 ```
 
 zip 根目录就是扩展根（含 `manifest.json`），可直接「加载已解压」对照，或上传该 zip。

@@ -42,6 +42,7 @@ Restricted pages (`chrome://`, `chrome-extension://`, `about:`, etc.) are skippe
 
 - You may enter an OpenAI-compatible Base URL, API key, and model name.
 - The extension then POSTs short classify / same-group prompts to **that URL** (typically `{base}/chat/completions`) with your key.
+- Both custom-model requests include the fixed application identifier `X-Client-Name: smarttabpilot`, so the configured endpoint can attribute usage to the extension. It is not a user or installation identifier, and does not create a separate network request.
 - The destination is entirely **user-provided**. The authors do not receive a copy.
 - Do not point this at an untrusted host; treat the key as a secret.
 
