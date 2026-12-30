@@ -1,6 +1,6 @@
 {
   "name": "smart-tab-pilot",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "Chrome MV3: exact URL dedupe (cross-window) + task navigation graph grouping; optional quick search",
   "license": "MIT",
